@@ -1773,11 +1773,60 @@ header nav a:hover,.nav-item:hover,.nav-item[aria-expanded=true],.megamenu-link:
 
             <!-- Кнопка отправки формы -->
             <button type="submit" id="submitOrderBtn" class="btn-simple btn-simple-primary" style="width:100%; justify-content:center; margin-top:12px;">Подтвердить заказ</button>
-            ц
         </form>
         <!-- КОНЕЦ ФОРМЫ -->
         
     </div>
+</div>
+
+<!-- Модалка авторизации (вход / регистрация) -->
+<div class="modal-overlay" id="authModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModal('authModal')" aria-label="Закрыть"><svg viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    <h3>Личный кабинет</h3>
+    <p class="modal-sub">Войдите или создайте аккаунт</p>
+
+    <div class="auth-tabs-simple">
+      <button type="button" class="auth-tab-simple active" onclick="switchAuthTab(this, 'loginForm')">Вход</button>
+      <button type="button" class="auth-tab-simple" onclick="switchAuthTab(this, 'registerForm')">Регистрация</button>
+    </div>
+
+    <div class="auth-form-simple active" id="loginForm">
+      <div class="auth-field-simple">
+        <label>EMAIL</label>
+        <input type="email" id="loginIdentifier" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="auth-field-simple">
+        <label>ПАРОЛЬ</label>
+        <input type="password" id="loginPassword" placeholder="••••••••" autocomplete="current-password">
+      </div>
+      <button type="button" class="auth-submit-simple" onclick="loginUser()">Войти</button>
+    </div>
+
+    <div class="auth-form-simple" id="registerForm">
+      <div class="auth-field-simple">
+        <label>ИМЯ</label>
+        <input type="text" placeholder="Иван" autocomplete="name">
+      </div>
+      <div class="auth-field-simple">
+        <label>EMAIL</label>
+        <input type="email" placeholder="you@example.com" autocomplete="email">
+      </div>
+      <div class="auth-field-simple">
+        <label>ПАРОЛЬ</label>
+        <input type="password" placeholder="Минимум 6 символов" autocomplete="new-password">
+      </div>
+      <div class="auth-row-simple">
+        <label><input type="checkbox"> Согласен с условиями</label>
+      </div>
+      <button type="button" class="auth-submit-simple" onclick="registerUser()">Создать аккаунт</button>
+      <p class="auth-terms-simple">
+        Регистрируясь, вы принимаете
+        <a onclick="openLegal('terms')">пользовательское соглашение</a> и
+        <a onclick="openLegal('privacy')">политику конфиденциальности</a>.
+      </p>
+    </div>
+  </div>
 </div>
 
 <div class="modal-overlay" id="accountModal">
@@ -1841,50 +1890,16 @@ header nav a:hover,.nav-item:hover,.nav-item[aria-expanded=true],.megamenu-link:
   </div>
 </div>
 
-<!-- ============ FIREBASE SDK & AUTH LOGIC ============ -->
-<script type="module">
-  // Версия и базовый URL заданы один раз: все модули Firebase обязаны грузиться по ОДНОМУ и тому же адресу
-  // (без двойных слешей и с одной версией), иначе получатся два экземпляра firebase-app и getAuth() упадёт
-  const FIREBASE_VERSION = '10.14.1';
-  const FB_CDN = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
-  let initializeApp, getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged;
+<!-- ============ SUPABASE SDK & AUTH ============ -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+  // Клиент Supabase (имя window.sb, чтобы не конфликтовать с глобальным window.supabase из CDN)
   try {
-    ({ initializeApp } = await import(`${FB_CDN}/firebase-app.js`));
-    ({ getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged } = await import(`${FB_CDN}/firebase-auth.js`));
-  } catch (e) { console.warn('Firebase недоступен — сайт работает без авторизации', e); }
-  if (initializeApp) { try {
-
-  const firebaseConfig = {
-    apiKey: "AIzaSyC93N2Um8oo_q8hpEtst7uzr9v1PIoTu0s",
-    authDomain: "lide-hockey.firebaseapp.com",
-    projectId: "lide-hockey",
-    storageBucket: "lide-hockey.firebasestorage.app",
-    messagingSenderId: "542497228594",
-    appId: "1:542497228594:web:bac447d51e8df9fe1ff92b",
-    measurementId: "G-3N0PCJ0LH8"
-  };
-
-  const app = initializeApp(firebaseConfig);
-  const auth = getAuth(app);
-
-  window.firebaseAuth = auth;
-  window.fbCreateUser = createUserWithEmailAndPassword;
-  window.fbSignIn = signInWithEmailAndPassword;
-  window.fbSignOut = signOut;
-
-  // Восстанавливаем сессию после перезагрузки страницы
-  onAuthStateChanged(auth, (user) => {
-    if (user) {
-      window.isLoggedIn = true;
-      // isAdmin выставляется в loginUser / applyAdminState
-      if (typeof window.applyAdminState === 'function') window.applyAdminState(user.email);
-    } else {
-      window.isLoggedIn = false;
-      window.isAdmin = false;
-      if (typeof window.applyAdminState === 'function') window.applyAdminState(null);
-    }
-  });
-  } catch (e) { console.warn('Firebase init error', e); } }
+    window.sb = window.supabase.createClient(
+      'https://pvszzafodtkvfkomtmc.supabase.co',
+      'sb_publishable_6OH4Tq-Hjbk-RLTshIcDLA_IltKAaC4'
+    );
+  } catch (e) { console.warn('Supabase недоступен — сайт работает без авторизации', e); }
 </script>
 
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -2003,29 +2018,60 @@ function rejectCookies() { try { localStorage.setItem(COOKIE_KEY, '0'); } catch(
   if (!accepted) setTimeout(() => document.getElementById('cookieBanner').classList.add('visible'), 800);
 })();
 
-/* ============ ТОВАРЫ ============ */
-const STORAGE_KEY = 'lider_products_custom';          // добавленные админом товары
-const OVERRIDES_KEY = 'lider_products_overrides';     // правки встроенных товаров: { id: {поля} }
-const DELETED_KEY = 'lider_products_deleted';         // id удалённых встроенных товаров
+/* ============ ТОВАРЫ (облако: Firebase Firestore) ============ */
+// Каталог хранится в Firestore (коллекция "products") — его видят все посетители.
+// Подключён ТОЛЬКО Firestore (без Firebase Auth). Кто админ — решает Supabase (ADMIN_EMAIL).
+const firebaseConfig = {
+  apiKey: "AIzaSyC93N2Um8oo_q8hpEtst7uzr9v1PIoTu0s",
+  authDomain: "lide-hockey.firebaseapp.com",
+  projectId: "lide-hockey",
+  storageBucket: "lide-hockey.firebasestorage.app",
+  messagingSenderId: "542497228594",
+  appId: "1:542497228594:web:bac447d51e8df9fe1ff92b",
+  measurementId: "G-3N0PCJ0LH8"
+};
+const FIREBASE_SDK_VERSION = '11.10.0';
+const PRODUCTS_COL = 'products';
+const META_DOC = ['meta', 'catalog'];      // флаг «каталог уже загружен в облако» (чтобы после удаления всех товаров они не пересоздались)
+const MAX_DOC_BYTES = 950 * 1024;          // лимит Firestore — 1 МиБ на документ
+
+// Старые ключи localStorage: читаются ОДИН раз — только чтобы перенести прежние товары админа в облако
+const STORAGE_KEY = 'lider_products_custom';
+const OVERRIDES_KEY = 'lider_products_overrides';
+const DELETED_KEY = 'lider_products_deleted';
 let productOverrides = {};
 let deletedProductIds = [];
 
-// Сохраняет все изменения каталога в localStorage. Возвращает false, если браузер отказал (переполнение).
-function persistProducts() {
-  try {
-    const custom = products.filter(p => p.custom && p.cat !== 'gift');   // сертификаты не сохраняем
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(custom));
-    localStorage.setItem(OVERRIDES_KEY, JSON.stringify(productOverrides));
-    localStorage.setItem(DELETED_KEY, JSON.stringify(deletedProductIds));
-    return true;
-  } catch (e) {
-    console.warn('Не удалось сохранить каталог в localStorage:', e);
-    showToast('Не удалось сохранить: хранилище браузера переполнено (уменьшите число или размер фото)');
-    return false;
+let catalogInCloud = false;   // true — облако является источником каталога
+let _fsCtx = null;
+
+// Ленивое подключение Firestore (modular SDK через динамический import — работает и в обычном <script>)
+function getFirestoreCtx() {
+  if (!_fsCtx) {
+    _fsCtx = (async () => {
+      const base = `https://www.gstatic.com/firebasejs/${FIREBASE_SDK_VERSION}/`;
+      const [appMod, fs] = await Promise.all([import(base + 'firebase-app.js'), import(base + 'firebase-firestore.js')]);
+      const app = appMod.getApps().length ? appMod.getApp() : appMod.initializeApp(firebaseConfig);
+      const db = fs.initializeFirestore(app, { experimentalAutoDetectLongPolling: true, ignoreUndefinedProperties: true });
+      return { db, fs };
+    })().catch(e => { _fsCtx = null; throw e; });
   }
+  return _fsCtx;
 }
-function saveCustomProducts() { persistProducts(); }   // используется импортом бэкапа
-function loadCustomProducts() {
+
+function cleanForFirestore(obj) { const o = JSON.parse(JSON.stringify(obj)); delete o.fsId; return o; }   // убираем undefined и служебное fsId
+function docBytes(obj) { return new Blob([JSON.stringify(obj)]).size; }
+function productFromDoc(d) { const data = d.data(); return { ...data, id: data.id != null ? data.id : d.id, fsId: d.id }; }
+function nextSortIndex() { return products.reduce((m, p) => Math.max(m, Number(p.sortIndex) || 0), 0) + 1; }
+function firestoreErrorMessage(e) {
+  const c = (e && e.code) || '';
+  if (c === 'permission-denied') return 'нет прав записи — проверьте правила Firestore';
+  if (c === 'unavailable') return 'нет связи с Firestore';
+  return (e && e.message) || String(e);
+}
+
+// --- Старый локальный каталог (только для разового переноса в облако) ---
+function applyLegacyLocalCatalog() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const arr = raw ? JSON.parse(raw) : [];
@@ -2037,11 +2083,108 @@ function loadCustomProducts() {
     const o = JSON.parse(localStorage.getItem(OVERRIDES_KEY) || '{}');
     if (o && typeof o === 'object' && !Array.isArray(o)) productOverrides = o;
   } catch (e) {}
-  // применяем удаления и правки к встроенным товарам
   for (let i = products.length - 1; i >= 0; i--) {
     if (!products[i].custom && deletedProductIds.includes(String(products[i].id))) products.splice(i, 1);
   }
   products.forEach(p => { const o = productOverrides[String(p.id)]; if (o && !p.custom) Object.assign(p, o); });
+}
+function clearLegacyLocalCatalog() { try { [STORAGE_KEY, OVERRIDES_KEY, DELETED_KEY].forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+
+// --- Чтение: все посетители получают каталог из Firestore ---
+async function loadProductsFromDB() {
+  try {
+    const { db, fs } = await getFirestoreCtx();
+    const snap = await fs.getDocs(fs.collection(db, PRODUCTS_COL));
+    const gifts = products.filter(p => p.cat === 'gift');          // сертификаты живут только в корзине
+    if (snap.empty) {
+      const meta = await fs.getDoc(fs.doc(db, ...META_DOC));
+      if (meta.exists()) {                                        // каталог уже заливали, а потом всё удалили — оставляем пустым
+        products.length = 0; products.push(...gifts);
+        catalogInCloud = true;
+        refreshAfterProductsChange();
+        return;
+      }
+      catalogInCloud = false;                                     // облако ещё пустое: пока показываем встроенный каталог
+      if (isAdmin) await seedProductsIfEmpty();                   // админ заливает его в облако
+      return;
+    }
+    const cloud = snap.docs.map(productFromDoc).sort((a, b) => (a.sortIndex ?? 1e15) - (b.sortIndex ?? 1e15));
+    products.length = 0;
+    products.push(...cloud, ...gifts);
+    catalogInCloud = true;
+    refreshAfterProductsChange();
+  } catch (e) {
+    console.warn('Firestore: не удалось загрузить товары, показан встроенный каталог', e);
+    if (isAdmin) showToast('Облако товаров недоступно: ' + firestoreErrorMessage(e));
+  }
+}
+
+// --- Первая заливка: если в облаке пусто — переносим встроенный каталог (+ старые локальные товары админа) ---
+let _seedPromise = null;
+function seedProductsIfEmpty() {
+  if (!isAdmin) return Promise.resolve(false);
+  if (_seedPromise) return _seedPromise;
+  _seedPromise = (async () => {
+    try {
+      const { db, fs } = await getFirestoreCtx();
+      const col = fs.collection(db, PRODUCTS_COL);
+      const [probe, meta] = await Promise.all([fs.getDocs(fs.query(col, fs.limit(1))), fs.getDoc(fs.doc(db, ...META_DOC))]);
+      if (!probe.empty || meta.exists()) return false;            // уже есть данные или каталог уже заливали
+      const list = products.filter(p => p.cat !== 'gift')
+        .map((p, i) => ({ ...cleanForFirestore(p), sortIndex: i + 1 }))
+        .filter(d => docBytes(d) <= MAX_DOC_BYTES);
+      // Firestore: ≤500 операций и ≤10 МБ на пакет — режем на порции
+      let batch = fs.writeBatch(db), n = 0, bytes = 0;
+      for (const d of list) {
+        const size = docBytes(d);
+        if (n >= 200 || bytes + size > 6 * 1024 * 1024) { await batch.commit(); batch = fs.writeBatch(db); n = 0; bytes = 0; }
+        batch.set(fs.doc(db, PRODUCTS_COL, String(d.id)), d);   // id документа = старый id товара → корзины и ссылки не ломаются
+        n++; bytes += size;
+      }
+      if (n) await batch.commit();
+      await fs.setDoc(fs.doc(db, ...META_DOC), { seeded: true, at: Date.now(), count: list.length });
+      clearLegacyLocalCatalog();
+      showToast(`Каталог загружен в облако: ${list.length} товаров`);
+      await loadProductsFromDB();
+      return true;
+    } catch (e) {
+      console.error('Firestore seed error:', e);
+      showToast('Не удалось загрузить каталог в облако: ' + firestoreErrorMessage(e));
+      return false;
+    } finally { _seedPromise = null; }
+  })();
+  return _seedPromise;
+}
+
+// Перед любой записью убеждаемся, что каталог уже в облаке (иначе первый новый товар «закрыл» бы первичную заливку)
+async function ensureCatalogInCloud() {
+  if (catalogInCloud) return true;
+  await seedProductsIfEmpty();
+  if (!catalogInCloud) await loadProductsFromDB();
+  return catalogInCloud;
+}
+
+// Импорт товаров из бэкапа → в облако (только новые id)
+async function importProductsToCloud(list) {
+  if (!isAdmin) return;
+  try {
+    if (!(await ensureCatalogInCloud())) throw new Error('каталог недоступен в облаке');
+    const { db, fs } = await getFirestoreCtx();
+    const known = new Set(products.map(p => String(p.id)));
+    let added = 0;
+    for (const raw of list) {
+      if (!raw || raw.id == null || known.has(String(raw.id))) continue;
+      const data = cleanForFirestore({ ...raw, custom: true, sortIndex: nextSortIndex() });
+      if (docBytes(data) > MAX_DOC_BYTES) continue;
+      const ref = await fs.addDoc(fs.collection(db, PRODUCTS_COL), data);
+      products.push({ ...data, fsId: ref.id }); known.add(String(raw.id)); added++;
+    }
+    refreshAfterProductsChange();
+    showToast(`Товаров из бэкапа загружено в облако: ${added}`);
+  } catch (e) {
+    console.error('Firestore import error:', e);
+    showToast('Не удалось загрузить товары из бэкапа: ' + firestoreErrorMessage(e));
+  }
 }
 
 const articles = {
@@ -2389,7 +2532,7 @@ const products = [
 })();
 // --- КОНЕЦ ГЕНЕРАТОРА ---
 
-loadCustomProducts();
+applyLegacyLocalCatalog();   // только для разового переноса старых локальных товаров админа в облако
 
 const usedProducts = [
   { id:101, brand:'Bauer', name:'Коньки Vapor X3', price:15900, oldPrice:28000, icon:'skates', img:'', condition:'Отличное', seller:'Игорь К.' },
@@ -2895,11 +3038,12 @@ function switchAuthTab(btn, formId) {
   document.getElementById(formId).classList.add('active');
 }
 
-// Вызывается из onAuthStateChanged в module-скрипте
+// Вызывается из supabase.auth.onAuthStateChange и после входа/регистрации
 window.applyAdminState = function(email) {
-  if (email && email === ADMIN_EMAIL) {
+  isLoggedIn = !!email;
+  if (email && email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
     isAdmin = true;
-    isLoggedIn = true;
+    seedProductsIfEmpty();   // если в облаке ещё пусто — админ заливает туда каталог
     const badge = document.getElementById('adminBadge');
     if (badge) badge.classList.add('visible');
     const navBtn = document.getElementById('adminNavBtn');
@@ -2925,6 +3069,28 @@ window.applyAdminState = function(email) {
   }
 };
 
+// Подписка на изменения сессии (восстановление после перезагрузки, вход, выход)
+if (window.sb) {
+  window.sb.auth.onAuthStateChange((event, session) => {
+    window.applyAdminState(session && session.user ? session.user.email : null);
+  });
+}
+
+// Перевод ошибок Supabase Auth в понятные сообщения
+function supaAuthError(error, fallback) {
+  const code = error.code || '';
+  const msg = (error.message || '').toLowerCase();
+  if (code === 'invalid_credentials' || msg.includes('invalid login credentials')) return 'Неверный email или пароль';
+  if (code === 'email_not_confirmed') return 'Подтвердите email — мы отправили вам письмо';
+  if (code === 'user_already_exists' || msg.includes('already registered')) return 'Этот email уже зарегистрирован. Попробуйте войти.';
+  if (code === 'weak_password') return 'Пароль слишком простой. Минимум 6 символов.';
+  if (code === 'email_address_invalid' || code === 'validation_failed') return 'Некорректный формат email';
+  if (code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit') return 'Слишком много попыток. Подождите немного.';
+  if (code === 'signup_disabled') return 'Регистрация отключена. Свяжитесь с админом.';
+  if (error.name === 'AuthRetryableFetchError' || msg.includes('failed to fetch') || msg.includes('network')) return 'Ошибка сети. Не удаётся связаться с сервером авторизации.';
+  return fallback;
+}
+
 async function loginUser() {
   const identifier = document.getElementById('loginIdentifier').value.trim();
   const password = document.getElementById('loginPassword').value;
@@ -2933,46 +3099,52 @@ async function loginUser() {
     showToast('Для входа укажите Email');
     return;
   }
-  if (!window.fbSignIn) {
-    showToast('Ошибка: модуль Firebase не загрузился. Проверьте VPN.');
+  if (!window.sb) {
+    showToast('Ошибка: модуль авторизации не загрузился. Обновите страницу.');
     return;
   }
 
   try {
-    const userCredential = await window.fbSignIn(window.firebaseAuth, identifier, password);
-    isLoggedIn = true;
-    const email = userCredential.user.email;
+    const { data, error } = await window.sb.auth.signInWithPassword({ email: identifier, password });
+    if (error) throw error;
+    const email = data.user.email;
     window.applyAdminState(email);
     closeModal('authModal');
     logAdminAction('Вход в аккаунт: ' + email);
     showToast(isAdmin ? 'Вы вошли как администратор' : 'Вы вошли в аккаунт');
   } catch (error) {
-    console.error('Firebase Auth Error:', error.code, error.message);
-    if (error.code === 'auth/invalid-credential' || error.code === 'auth/wrong-password' || error.code === 'auth/user-not-found') {
-      showToast('Неверный email или пароль');
-    } else if (error.code === 'auth/invalid-email') {
-      showToast('Некорректный формат email');
-    } else if (error.code === 'auth/network-request-failed') {
-      showToast('Ошибка сети. Если вы в России, включите VPN.');
-    } else {
-      showToast('Ошибка входа. Попробуйте позже.');
-    }
+    console.error('Supabase Auth Error:', error.code || error.status, error.message);
+    showToast(supaAuthError(error, 'Ошибка входа. Попробуйте позже.'));
   }
 }
 
 async function registerUser() {
-  const name = document.querySelector('#registerForm input[type="text"]').value;
-  const email = document.querySelector('#registerForm input[type="email"]').value;
+  const name = document.querySelector('#registerForm input[type="text"]').value.trim();
+  const email = document.querySelector('#registerForm input[type="email"]').value.trim();
   const password = document.querySelector('#registerForm input[type="password"]').value;
   const termsCheckbox = document.querySelector('#registerForm input[type="checkbox"]');
 
   if (!name || !email || !password) { showToast('Заполните Имя, Email и Пароль'); return; }
   if (!termsCheckbox.checked) { showToast('Подтвердите согласие с условиями'); return; }
   if (password.length < 6) { showToast('Пароль должен быть не менее 6 символов'); return; }
-  if (!window.fbCreateUser) { console.error('Firebase SDK не загружен.'); showToast('Сервер регистрации недоступен. Проверьте VPN.'); return; }
+  if (!window.sb) { console.error('Supabase SDK не загружен.'); showToast('Сервер регистрации недоступен. Обновите страницу.'); return; }
 
   try {
-    const userCredential = await window.fbCreateUser(window.firebaseAuth, email, password);
+    const { data, error } = await window.sb.auth.signUp({ email, password, options: { data: { name } } });
+    if (error) throw error;
+
+    // При включённом подтверждении email Supabase для уже занятого адреса возвращает «пустого» пользователя
+    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      showToast('Этот email уже зарегистрирован. Попробуйте войти.');
+      return;
+    }
+    // Подтверждение email включено — сессии пока нет, нужно перейти по ссылке из письма
+    if (!data.session) {
+      closeModal('authModal');
+      showToast(`Мы отправили письмо на ${email}. Подтвердите email и войдите.`);
+      return;
+    }
+
     isLoggedIn = true; isAdmin = false;
     closeModal('authModal');
     if (name) localStorage.setItem('lider_user_name', name);
@@ -2985,19 +3157,14 @@ async function registerUser() {
     if (ua) ua.textContent = (name ? name[0] : email[0]).toUpperCase();
     showToast(`Аккаунт для ${email} создан!`);
   } catch (error) {
-    console.error('Firebase Auth Error:', error.code, error.message);
-    if (error.code === 'auth/email-already-in-use') showToast('Этот email уже зарегистрирован. Попробуйте войти.');
-    else if (error.code === 'auth/invalid-email') showToast('Некорректный формат email.');
-    else if (error.code === 'auth/weak-password') showToast('Пароль слишком простой. Минимум 6 символов.');
-    else if (error.code === 'auth/network-request-failed') showToast('Ошибка сети. Включите VPN.');
-    else if (error.code === 'auth/operation-not-allowed') showToast('Регистрация недоступна. Свяжитесь с админом.');
-    else showToast('Ошибка регистрации: ' + (error.message || 'Попробуйте позже.'));
+    console.error('Supabase Auth Error:', error.code || error.status, error.message);
+    showToast(supaAuthError(error, 'Ошибка регистрации: ' + (error.message || 'Попробуйте позже.')));
   }
 }
 
 async function logoutUser() {
-  if (window.fbSignOut && window.firebaseAuth) {
-    try { await window.fbSignOut(window.firebaseAuth); } catch(e) {}
+  if (window.sb) {
+    try { await window.sb.auth.signOut(); } catch(e) {}
   }
   isLoggedIn = false; isAdmin = false;
   closeModal('accountModal');
@@ -3082,8 +3249,8 @@ function renderAdminStats() {
   container.innerHTML = html;
 }
 let adminUploading = 0;
-// Читает файл, уменьшает до maxSide px и возвращает data-URL (JPEG) — чтобы фото помещалось в localStorage
-function readImageAsDataUrl(file, maxSide = 900, quality = 0.78) {
+// Читает файл, уменьшает до maxSide px и возвращает data-URL (JPEG) — чтобы все фото товара помещались в документ Firestore (лимит 1 МиБ)
+function readImageAsDataUrl(file, maxSide = 800, quality = 0.72) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('не удалось прочитать файл'));
@@ -3129,7 +3296,7 @@ function renderAdminPhotoGallery() {
 }
 function adminRemovePhoto(i) { adminPhotos.splice(i, 1); renderAdminPhotoGallery(); }
 function adminClearPhoto() { adminPhotos = []; renderAdminPhotoGallery(); document.getElementById('admPhotoInput').value = ''; }
-function adminSaveProduct() {
+async function adminSaveProduct() {
   if (!isAdmin) return;
   const cat = document.getElementById('admCat').value;
   const brand = document.getElementById('admBrand').value.trim();
@@ -3157,26 +3324,46 @@ function adminSaveProduct() {
     hand: hm ? hm[1][0].toUpperCase() + hm[1].slice(1).toLowerCase() : undefined
   };
 
-  if (editingProductId !== null) {
-    const p = products.find(x => String(x.id) === String(editingProductId));
-    if (!p) { showToast('Товар не найден'); return; }
-    Object.assign(p, fields);
-    if (!p.custom) productOverrides[String(p.id)] = { ...fields };   // правка «встроенного» товара
-    const cartItem = cart.find(x => String(x.id) === String(editingProductId));
-    if (cartItem) { cartItem.name = name; cartItem.price = price; cartItem.brand = brand; cartItem.specs = fields.specs; }
-    logAdminAction(`Изменён товар: ${name}`);
-    persistProducts();
-    saveCart();
-    showToast(`Товар «${name}» обновлён (сохранено локально в этом браузере)`);
-    adminCancelEdit();
-  } else {
-    products.push({ id: Date.now(), ...fields, isNew: cat === 'stick' ? true : undefined, custom: true });
-    logAdminAction(`Добавлен товар: ${name}`);
-    persistProducts();
-    showToast(`Товар «${name}» добавлен (сохранено локально в этом браузере)`);
-    adminResetForm();
+  const btn = document.getElementById('adminSubmitBtn');
+  btn.disabled = true; btn.textContent = 'Сохранение…';
+  let saved = false;
+  try {
+    if (!(await ensureCatalogInCloud())) throw new Error('каталог недоступен в облаке');
+    const { db, fs } = await getFirestoreCtx();
+
+    if (editingProductId !== null) {
+      const p = products.find(x => String(x.id) === String(editingProductId));
+      if (!p || !p.fsId) { showToast('Товар не найден'); return; }
+      const payload = cleanForFirestore(fields);
+      if (docBytes(payload) > MAX_DOC_BYTES) { showToast('Слишком большой объём фото — удалите или уменьшите часть'); return; }
+      const upd = { ...payload };
+      if (fields.hand === undefined) upd.hand = fs.deleteField();     // хват убрали из описания → стираем поле
+      await fs.updateDoc(fs.doc(db, PRODUCTS_COL, p.fsId), upd);
+      Object.assign(p, fields);
+      const cartItem = cart.find(x => String(x.id) === String(editingProductId));
+      if (cartItem) { cartItem.name = name; cartItem.price = price; cartItem.brand = brand; cartItem.specs = fields.specs; }
+      logAdminAction(`Изменён товар: ${name}`);
+      saveCart();
+      showToast(`Товар «${name}» обновлён и сохранён в облаке`);
+      adminCancelEdit();
+    } else {
+      const data = cleanForFirestore({ id: Date.now(), ...fields, isNew: cat === 'stick' ? true : undefined, custom: true, sortIndex: nextSortIndex() });
+      if (docBytes(data) > MAX_DOC_BYTES) { showToast('Слишком большой объём фото — удалите или уменьшите часть'); return; }
+      const ref = await fs.addDoc(fs.collection(db, PRODUCTS_COL), data);
+      products.push({ ...data, fsId: ref.id });
+      logAdminAction(`Добавлен товар: ${name}`);
+      showToast(`Товар «${name}» добавлен в облако — его видят все посетители`);
+      adminResetForm();
+    }
+    saved = true;
+  } catch (e) {
+    console.error('Firestore save error:', e);
+    showToast('Не удалось сохранить товар: ' + firestoreErrorMessage(e));
+  } finally {
+    btn.disabled = false;
+    btn.textContent = editingProductId !== null ? '💾 Сохранить изменения' : '+ Добавить товар';
   }
-  refreshAfterProductsChange();
+  if (saved) refreshAfterProductsChange();
 }
 function adminResetForm() {
   document.getElementById('adminForm').reset();
@@ -3204,26 +3391,27 @@ function adminEditProduct(id) {
   document.getElementById('adminSubmitBtn').textContent = '💾 Сохранить изменения';
   document.getElementById('adminForm').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
-function adminDeleteProduct(id) {
+async function adminDeleteProduct(id) {
   if (!isAdmin) return;
   if (!confirm('Удалить товар?')) return;
-  const idx = products.findIndex(x => String(x.id) === String(id));
-  if (idx === -1) { showToast('Товар не найден'); return; }
-  const p = products[idx];
-  const name = p.name || '';
-  products.splice(idx, 1);
-  if (!p.custom) {
-    // «встроенный» товар из каталога: запоминаем id, чтобы он не вернулся после перезагрузки
-    const key = String(p.id);
-    if (!deletedProductIds.includes(key)) deletedProductIds.push(key);
-    delete productOverrides[key];
+  try {
+    if (!(await ensureCatalogInCloud())) throw new Error('каталог недоступен в облаке');
+    const idx = products.findIndex(x => String(x.id) === String(id));
+    if (idx === -1) { showToast('Товар не найден'); return; }
+    const p = products[idx];
+    const name = p.name || '';
+    const { db, fs } = await getFirestoreCtx();
+    if (p.fsId) await fs.deleteDoc(fs.doc(db, PRODUCTS_COL, p.fsId));
+    products.splice(idx, 1);
+    cart = cart.filter(item => String(item.id) !== String(id));
+    saveCart();
+    logAdminAction(`Удалён товар: ${name}`);
+    showToast('Товар удалён из облака');
+    refreshAfterProductsChange();
+  } catch (e) {
+    console.error('Firestore delete error:', e);
+    showToast('Не удалось удалить товар: ' + firestoreErrorMessage(e));
   }
-  persistProducts();
-  cart = cart.filter(item => String(item.id) !== String(id));
-  saveCart();
-  logAdminAction(`Удалён товар: ${name}`);
-  showToast('Товар удалён (сохранено локально в этом браузере)');
-  refreshAfterProductsChange();
 }
 function resetAdminFilters() {
   document.getElementById('admFilterSearch').value = '';
@@ -3650,7 +3838,7 @@ function importBackup(event) {
   reader.onload = (e) => {
     try {
       const data = JSON.parse(e.target.result);
-      if (data.products) { data.products.forEach(p => { if (p && p.id != null && !products.find(x => x.id === p.id)) products.push(p); }); saveCustomProducts(); }
+      if (Array.isArray(data.products)) importProductsToCloud(data.products);
       if (data.texts) { siteTexts = { ...defaultTexts, ...data.texts }; localStorage.setItem(TEXTS_KEY, JSON.stringify(siteTexts)); }
       if (data.icons) { siteIcons = { ...defaultIcons, ...data.icons }; localStorage.setItem(ICONS_KEY, JSON.stringify(siteIcons)); }
       if (data.articles) { siteArticles = data.articles; Object.assign(articles, siteArticles); localStorage.setItem(ARTICLES_KEY, JSON.stringify(siteArticles)); }
@@ -4159,6 +4347,9 @@ function refreshAfterProductsChange() {
   safe(() => renderAdminStats());
   safe(() => renderAdminList());
 }
+
+// Загружаем каталог из облака при открытии сайта (до ответа сервера показывается встроенный каталог)
+loadProductsFromDB();
 
 /* ===== Онлайн-посещаемость: ДЕМО-версия (данные случайные, не реальные) ===== */
 (function () {
