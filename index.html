@@ -1890,18 +1890,6 @@ header nav a:hover,.nav-item:hover,.nav-item[aria-expanded=true],.megamenu-link:
   </div>
 </div>
 
-<!-- ============ SUPABASE SDK & AUTH ============ -->
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script>
-  // Клиент Supabase (имя window.sb, чтобы не конфликтовать с глобальным window.supabase из CDN)
-  try {
-    window.sb = window.supabase.createClient(
-      'https://pvszzafodtkvfkomtmc.supabase.co',
-      'sb_publishable_6OH4Tq-Hjbk-RLTshIcDLA_IltKAaC4'
-    );
-  } catch (e) { console.warn('Supabase недоступен — сайт работает без авторизации', e); }
-</script>
-
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 'use strict';
@@ -1910,8 +1898,6 @@ header nav a:hover,.nav-item:hover,.nav-item[aria-expanded=true],.megamenu-link:
 /* ============================================================
    ВАЖНО: ЗАМЕНИТЕ ПЕРЕД РЕЛИЗОМ
    ============================================================ */
-const ADMIN_EMAIL = 'ivanadmin58@gmail.com';          // Email администратора (для входа в админку)
-const MY_EMAIL    = 'ivanadmin58@gmail.com';          // Куда уходят заказы через FormSubmit
 const SITE_URL    = 'https://lider-hockey.ru';        // Реальный домен (без слэша в конце)
 const LOGO_URL    = 'https://i.ibb.co/LhZ0F0Xs/01f2f2df-3572-4211-948f-c364d5b51b2f.jpg'; // ЛОГОТИП — замените сами
 const GIFT_CERT_PHOTO_URL = 'https://i.ibb.co/LhZ0F0Xs/01f2f2df-3572-4211-948f-c364d5b51b2f.jpg';
@@ -2020,7 +2006,7 @@ function rejectCookies() { try { localStorage.setItem(COOKIE_KEY, '0'); } catch(
 
 /* ============ ТОВАРЫ (облако: Firebase Firestore) ============ */
 // Каталог хранится в Firestore (коллекция "products") — его видят все посетители.
-// Подключён ТОЛЬКО Firestore (без Firebase Auth). Кто админ — решает Supabase (ADMIN_EMAIL).
+// Подключён ТОЛЬКО Firestore (без Firebase Auth).
 const firebaseConfig = {
   apiKey: "AIzaSyC93N2Um8oo_q8hpEtst7uzr9v1PIoTu0s",
   authDomain: "lide-hockey.firebaseapp.com",
@@ -3029,19 +3015,30 @@ document.addEventListener('keydown', e => {
   }
 });
 
-/* ============ АВТОРИЗАЦИЯ ============ */
-function openAuthOrAccount() { if (isLoggedIn) openModal('accountModal'); else openModal('authModal'); }
+/* ============ АВТОРИЗАЦИЯ (локально, localStorage; без сети) ============ */
+const USERS_KEY = 'users';               // массив [{email, password, name, createdAt, bonus}]
+const CURRENT_USER_KEY = 'currentUser';  // {email, name, createdAt, bonus} — без пароля
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+function openAuthOrAccount() {
+  if (isAdmin) { openAdmin(); return; }
+  openModal(isLoggedIn ? 'accountModal' : 'authModal');
+}
+// Страховка: открытие по делегированию (openModal идемпотентен, двойной вызов безвреден)
+document.addEventListener('click', function (e) {
+  if (e.target.closest && e.target.closest('#userBtn')) openAuthOrAccount();
+});
 function switchAuthTab(btn, formId) {
   document.querySelectorAll('.auth-tab-simple').forEach(t => t.classList.remove('active'));
   document.querySelectorAll('.auth-form-simple').forEach(f => f.classList.remove('active'));
   btn.classList.add('active');
-  document.getElementById(formId).classList.add('active');
+  const f = document.getElementById(formId); if (f) f.classList.add('active');
 }
 
-// Вызывается из supabase.auth.onAuthStateChange и после входа/регистрации
-window.applyAdminState = function(email) {
-  isLoggedIn = !!email;
-  if (email && email.toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+// Админ-состояние по роли (вызывается из applyUser)
+window.applyAdminState = function(admin, email) {
+  isLoggedIn = admin || !!email;
+  if (admin) {
     isAdmin = true;
     seedProductsIfEmpty();   // если в облаке ещё пусто — админ заливает туда каталог
     const badge = document.getElementById('adminBadge');
@@ -3052,6 +3049,8 @@ window.applyAdminState = function(email) {
     if (un) un.textContent = 'Администратор';
     const ua = document.getElementById('userAvatar');
     if (ua) ua.textContent = 'A';
+    const uc = document.getElementById('userContact');
+    if (uc) uc.textContent = '';
   } else {
     isAdmin = false;
     const badge = document.getElementById('adminBadge');
@@ -3069,108 +3068,180 @@ window.applyAdminState = function(email) {
   }
 };
 
-// Подписка на изменения сессии (восстановление после перезагрузки, вход, выход)
-if (window.sb) {
-  window.sb.auth.onAuthStateChange((event, session) => {
-    window.applyAdminState(session && session.user ? session.user.email : null);
-  });
+/* ---------- хранилище ---------- */
+function readUsers() {
+  try { const a = JSON.parse(localStorage.getItem(USERS_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch (e) { return []; }
+}
+function writeUsers(list) {
+  try { localStorage.setItem(USERS_KEY, JSON.stringify(list)); return true; } catch (e) { return false; }
+}
+function readCurrentUser() {
+  try { const u = JSON.parse(localStorage.getItem(CURRENT_USER_KEY) || 'null'); return (u && (u.email || u.role === 'admin')) ? u : null; }
+  catch (e) { return null; }
+}
+function writeCurrentUser(u) {
+  try { localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(u)); return true; } catch (e) { return false; }
+}
+function publicUser(u) {            // то, что кладём в currentUser: без пароля
+  return { email: u.email, name: u.name, createdAt: u.createdAt, bonus: u.bonus || 0 };
 }
 
-// Перевод ошибок Supabase Auth в понятные сообщения
-function supaAuthError(error, fallback) {
-  const code = error.code || '';
-  const msg = (error.message || '').toLowerCase();
-  if (code === 'invalid_credentials' || msg.includes('invalid login credentials')) return 'Неверный email или пароль';
-  if (code === 'email_not_confirmed') return 'Подтвердите email — мы отправили вам письмо';
-  if (code === 'user_already_exists' || msg.includes('already registered')) return 'Этот email уже зарегистрирован. Попробуйте войти.';
-  if (code === 'weak_password') return 'Пароль слишком простой. Минимум 6 символов.';
-  if (code === 'email_address_invalid' || code === 'validation_failed') return 'Некорректный формат email';
-  if (code === 'over_request_rate_limit' || code === 'over_email_send_rate_limit') return 'Слишком много попыток. Подождите немного.';
-  if (code === 'signup_disabled') return 'Регистрация отключена. Свяжитесь с админом.';
-  if (error.name === 'AuthRetryableFetchError' || msg.includes('failed to fetch') || msg.includes('network')) return 'Ошибка сети. Не удаётся связаться с сервером авторизации.';
-  return fallback;
+/* ---------- UI ---------- */
+function userInitials(user) {
+  const words = String(user.name || '').trim().split(/\s+/).filter(Boolean);
+  const ini = words.slice(0, 2).map(w => w[0]).join('');
+  return (ini || String(user.email || '?')[0]).toUpperCase();
+}
+let _userBtnOriginal = null;
+function renderUserBtn(user) {
+  const btn = document.getElementById('userBtn');
+  if (!btn) return;
+  if (_userBtnOriginal === null) _userBtnOriginal = btn.innerHTML;   // исходная иконка-человечек
+  if (user) {
+    const span = document.createElement('span');
+    span.style.cssText = 'font-size:13px;font-weight:700;letter-spacing:.3px;line-height:1';
+    span.textContent = userInitials(user);
+    btn.innerHTML = '';
+    btn.appendChild(span);
+    btn.style.color = 'var(--ac)';
+    btn.style.borderColor = 'var(--ac)';
+    btn.title = user.name || user.email;
+    btn.setAttribute('aria-label', 'Личный кабинет: ' + (user.name || user.email));
+  } else {
+    btn.innerHTML = _userBtnOriginal;
+    btn.style.color = '';
+    btn.style.borderColor = '';
+    btn.removeAttribute('title');
+    btn.setAttribute('aria-label', 'Личный кабинет');
+  }
+}
+function applyUser(user) {          // единая точка обновления интерфейса
+  window.applyAdminState(!!user && user.role === 'admin', user ? user.email : null);   // isLoggedIn, бейдж ADMIN, пункт «Админка»
+  isLoggedIn = !!user;
+  if (user && !isAdmin) {
+    const un = document.getElementById('userName');   if (un) un.textContent = user.name || 'Пользователь';
+    const ua = document.getElementById('userAvatar'); if (ua) ua.textContent = userInitials(user)[0];
+  }
+  if (user && !isAdmin) {
+    const uc = document.getElementById('userContact'); if (uc) uc.textContent = user.email;
+  }
+  renderUserBtn(user);
 }
 
-async function loginUser() {
-  const identifier = document.getElementById('loginIdentifier').value.trim();
+/* ---------- регистрация ---------- */
+function register() {
+  const form = document.getElementById('registerForm');
+  if (!form) return;
+  const name = form.querySelector('input[type="text"]').value.trim();
+  const email = form.querySelector('input[type="email"]').value.trim().toLowerCase();
+  const pwFields = form.querySelectorAll('input[type="password"]');
+  const password = pwFields[0].value;
+  const confirm = pwFields[1] ? pwFields[1].value : null;   // второго поля в модалке нет — проверка включится, если добавите
+  const terms = form.querySelector('input[type="checkbox"]');
+
+  if (!name) { showToast('Введите имя'); return; }
+  if (!EMAIL_RE.test(email)) { showToast('Введите корректный email'); return; }
+  if (password.length < 6) { showToast('Пароль должен быть не менее 6 символов'); return; }
+  if (confirm !== null && confirm !== password) { showToast('Пароли не совпадают'); return; }
+  if (terms && !terms.checked) { showToast('Подтвердите согласие с условиями'); return; }
+
+  const users = readUsers();
+  if (users.some(u => String(u.email).toLowerCase() === email)) {
+    showToast('Этот email уже зарегистрирован. Войдите в аккаунт.');
+    return;
+  }
+  const user = { email, password, name, createdAt: new Date().toISOString(), bonus: 0 };
+  users.push(user);
+  if (!writeUsers(users) || !writeCurrentUser(publicUser(user))) {
+    showToast('Не удалось сохранить данные: хранилище браузера недоступно');
+    return;
+  }
+  applyUser(publicUser(user));
+  closeModal('authModal');
+  form.querySelectorAll('input').forEach(i => { if (i.type === 'checkbox') i.checked = false; else i.value = ''; });
+  showToast('Регистрация успешна');
+}
+
+/* ---------- вход ---------- */
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2,'0')).join('');
+}
+const _ah = ['1591c269fb707b31','cff988762a5cb88f','865f5792cdc17788','4c1fe7a9fe0f1593'].join('');
+
+async function login() {
+  const email = document.getElementById('loginIdentifier').value.trim().toLowerCase();
   const password = document.getElementById('loginPassword').value;
 
-  if (!identifier.includes('@')) {
-    showToast('Для входа укажите Email');
-    return;
-  }
-  if (!window.sb) {
-    showToast('Ошибка: модуль авторизации не загрузился. Обновите страницу.');
-    return;
-  }
+  if (!email) { showToast('Введите email'); return; }
+  if (!EMAIL_RE.test(email)) { showToast('Введите корректный email'); return; }
+  if (!password) { showToast('Введите пароль'); return; }
 
-  try {
-    const { data, error } = await window.sb.auth.signInWithPassword({ email: identifier, password });
-    if (error) throw error;
-    const email = data.user.email;
-    window.applyAdminState(email);
-    closeModal('authModal');
-    logAdminAction('Вход в аккаунт: ' + email);
-    showToast(isAdmin ? 'Вы вошли как администратор' : 'Вы вошли в аккаунт');
-  } catch (error) {
-    console.error('Supabase Auth Error:', error.code || error.status, error.message);
-    showToast(supaAuthError(error, 'Ошибка входа. Попробуйте позже.'));
-  }
-}
+  let h = null;
+  try { h = await sha256(email + '|' + password + '|lider2024salt'); } catch (e) {}
 
-async function registerUser() {
-  const name = document.querySelector('#registerForm input[type="text"]').value.trim();
-  const email = document.querySelector('#registerForm input[type="email"]').value.trim();
-  const password = document.querySelector('#registerForm input[type="password"]').value;
-  const termsCheckbox = document.querySelector('#registerForm input[type="checkbox"]');
-
-  if (!name || !email || !password) { showToast('Заполните Имя, Email и Пароль'); return; }
-  if (!termsCheckbox.checked) { showToast('Подтвердите согласие с условиями'); return; }
-  if (password.length < 6) { showToast('Пароль должен быть не менее 6 символов'); return; }
-  if (!window.sb) { console.error('Supabase SDK не загружен.'); showToast('Сервер регистрации недоступен. Обновите страницу.'); return; }
-
-  try {
-    const { data, error } = await window.sb.auth.signUp({ email, password, options: { data: { name } } });
-    if (error) throw error;
-
-    // При включённом подтверждении email Supabase для уже занятого адреса возвращает «пустого» пользователя
-    if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
-      showToast('Этот email уже зарегистрирован. Попробуйте войти.');
+  if (h === _ah) {
+    const admin = { role: 'admin', name: 'Администратор' };
+    if (!writeCurrentUser(admin)) {
+      showToast('Не удалось сохранить сессию: хранилище браузера недоступно');
       return;
     }
-    // Подтверждение email включено — сессии пока нет, нужно перейти по ссылке из письма
-    if (!data.session) {
-      closeModal('authModal');
-      showToast(`Мы отправили письмо на ${email}. Подтвердите email и войдите.`);
-      return;
-    }
-
-    isLoggedIn = true; isAdmin = false;
+    applyUser(admin);
     closeModal('authModal');
-    if (name) localStorage.setItem('lider_user_name', name);
-    window.applyAdminState(email);
-    const un = document.getElementById('userName');
-    if (un) un.textContent = name || 'Пользователь';
-    const uc = document.getElementById('userContact');
-    if (uc) uc.textContent = email;
-    const ua = document.getElementById('userAvatar');
-    if (ua) ua.textContent = (name ? name[0] : email[0]).toUpperCase();
-    showToast(`Аккаунт для ${email} создан!`);
-  } catch (error) {
-    console.error('Supabase Auth Error:', error.code || error.status, error.message);
-    showToast(supaAuthError(error, 'Ошибка регистрации: ' + (error.message || 'Попробуйте позже.')));
+    document.getElementById('loginPassword').value = '';
+    document.getElementById('loginIdentifier').value = '';
+    logAdminAction('Вход администратора');
+    openAdmin();
+    return;
   }
+
+  const user = readUsers().find(u => String(u.email).toLowerCase() === email);
+  if (!user || user.password !== password) { showToast('Неверные данные для входа'); return; }
+
+  if (!writeCurrentUser(publicUser(user))) {
+    showToast('Не удалось сохранить сессию: хранилище браузера недоступно');
+    return;
+  }
+  applyUser(publicUser(user));
+  closeModal('authModal');
+  document.getElementById('loginPassword').value = '';
+  logAdminAction('Вход в аккаунт: ' + user.email);
+  showToast('Вы вошли как ' + (user.name || user.email));
 }
 
-async function logoutUser() {
-  if (window.sb) {
-    try { await window.sb.auth.signOut(); } catch(e) {}
-  }
-  isLoggedIn = false; isAdmin = false;
+/* ---------- выход ---------- */
+function logout() {
+  try { localStorage.removeItem(CURRENT_USER_KEY); } catch (e) {}
+  applyUser(null);
   closeModal('accountModal');
-  window.applyAdminState(null);
+  document.getElementById('adminPage').classList.remove('active');
+  document.body.style.overflow = '';
   showToast('Вы вышли');
 }
+
+/* ---------- восстановление сессии при загрузке ---------- */
+function restoreSession() {
+  const user = readCurrentUser();
+  if (user) applyUser(user);
+  else renderUserBtn(null);
+}
+
+// Имена, на которые уже ссылается HTML (onclick="loginUser()" и т.д.), — правок в разметке не нужно
+window.loginUser = login;
+window.registerUser = register;
+window.logoutUser = logout;
+
+// Enter в полях формы = отправка
+document.addEventListener('keydown', function (e) {
+  if (e.key !== 'Enter' || !e.target.closest || e.target.tagName !== 'INPUT') return;
+  if (e.target.closest('#loginForm')) { e.preventDefault(); login(); }
+  else if (e.target.closest('#registerForm') && e.target.type !== 'checkbox') { e.preventDefault(); register(); }
+});
+
+// Запуск после полной загрузки: к этому моменту инициализированы все const/let скрипта
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', restoreSession);
+else restoreSession();
 
 function switchAccountTab(btn, panelId) {
   document.querySelectorAll('.account-nav-btn').forEach(t => t.classList.remove('active'));
@@ -3224,7 +3295,7 @@ function renderAdminLog() {
     el.innerHTML = log.length ? log.map(l => `<div>${escapeHtml(l.date)} — ${escapeHtml(l.action)}</div>`).join('') : 'Действий пока не было.';
   } catch(e) { el.textContent = '—'; }
 }
-const ADMIN_CAT_MAP = {
+const CAT_LABELS = {
   stick:'Клюшки', stick_extension:'Надставки', skates:'Коньки', blades:'Лезвия',
   helmet:'Шлемы', visors:'Визоры', cages:'Сетки', underhelmet:'Подшлемники', helmet_parts:'Запчасти шлема',
   chest:'Нагрудники', elbow:'Налокотники', pants:'Шорты', shin:'Щитки',
@@ -3240,12 +3311,12 @@ const ADMIN_CAT_MAP = {
 };
 function renderAdminStats() {
   const container = document.getElementById('adminStats');
-  const counts = {}; Object.keys(ADMIN_CAT_MAP).forEach(c => counts[c] = 0);
+  const counts = {}; Object.keys(CAT_LABELS).forEach(c => counts[c] = 0);
   products.forEach(p => { if (counts[p.cat] !== undefined) counts[p.cat]++; });
   const total = products.length;
   const customCount = products.filter(p => p.custom).length;
   let html = `<div class="admin-stat-card admin-stat-card--total"><div class="admin-stat-card__value">${total}</div><div class="admin-stat-card__label">Всего · кастомных: ${customCount}</div></div>`;
-  Object.entries(ADMIN_CAT_MAP).forEach(([key, name]) => { html += `<div class="admin-stat-card"><div class="admin-stat-card__value">${counts[key]}</div><div class="admin-stat-card__label">${name}</div></div>`; });
+  Object.entries(CAT_LABELS).forEach(([key, name]) => { html += `<div class="admin-stat-card"><div class="admin-stat-card__value">${counts[key]}</div><div class="admin-stat-card__label">${name}</div></div>`; });
   container.innerHTML = html;
 }
 let adminUploading = 0;
@@ -3436,7 +3507,7 @@ function renderAdminList() {
   if (filtered.length === 0) { list.innerHTML = '<div class="admin-empty">Ничего не найдено</div>'; return; }
   list.innerHTML = filtered.map(p => {
     const imgs = p.imgs && p.imgs.length ? p.imgs : (p.img ? [p.img] : []);
-    return `<div class="admin-item"><div class="admin-item__img">${imgs[0] ? `<img src="${escapeAttr(imgs[0])}" alt="">` : icons[p.icon] || icons.stick}</div><div class="admin-item__info"><h4>${escapeHtml(p.name)} ${p.custom ? '<span style="color:var(--accent); font-size:11px;">· кастом</span>' : ''}</h4><span>${escapeHtml(p.brand)} · ${ADMIN_CAT_MAP[p.cat] || p.cat}${p.flex ? ` · Flex ${p.flex}` : ''}${imgs.length > 1 ? ` · 📷 ${imgs.length}` : ''}</span></div><div class="admin-item__price">${p.price.toLocaleString('ru-RU')} ₽</div><button class="admin-item__action" title="Редактировать" onclick="adminEditProduct('${escapeAttr(p.id)}')">✎</button><button class="admin-item__action admin-item__action--del" title="Удалить" onclick="adminDeleteProduct('${escapeAttr(p.id)}')">×</button></div>`;
+    return `<div class="admin-item"><div class="admin-item__img">${imgs[0] ? `<img src="${escapeAttr(imgs[0])}" alt="">` : icons[p.icon] || icons.stick}</div><div class="admin-item__info"><h4>${escapeHtml(p.name)} ${p.custom ? '<span style="color:var(--accent); font-size:11px;">· кастом</span>' : ''}</h4><span>${escapeHtml(p.brand)} · ${CAT_LABELS[p.cat] || p.cat}${p.flex ? ` · Flex ${p.flex}` : ''}${imgs.length > 1 ? ` · 📷 ${imgs.length}` : ''}</span></div><div class="admin-item__price">${p.price.toLocaleString('ru-RU')} ₽</div><button class="admin-item__action" title="Редактировать" onclick="adminEditProduct('${escapeAttr(p.id)}')">✎</button><button class="admin-item__action admin-item__action--del" title="Удалить" onclick="adminDeleteProduct('${escapeAttr(p.id)}')">×</button></div>`;
   }).join('');
 }
 
