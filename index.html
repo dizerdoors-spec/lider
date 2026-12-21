@@ -1002,6 +1002,17 @@ header nav a:hover,.nav-item:hover,.nav-item[aria-expanded=true],.megamenu-link:
   .info-gallery{grid-template-columns:repeat(2,1fr)}
 }
 @media(max-width:400px){.info-gallery{grid-template-columns:1fr}}
+
+/* ============ ОКНО С ТЕЛЕФОНОМ ============ */
+button.contact-fab__btn { border: 0; padding: 0; cursor: pointer; }
+.contact-fab__btn--max img { width: 24px; height: 24px; object-fit: contain; }
+.phone-modal { position: fixed; inset: 0; z-index: 1100; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(0,0,0,0.55); }
+.phone-modal.is-open { display: flex; }
+.phone-modal__window { position: relative; box-sizing: border-box; width: 100%; max-width: 360px; max-height: 100%; overflow-y: auto; padding: 48px 24px 24px; text-align: center; background: var(--bg-2); color: var(--text); border: 1px solid var(--border-2); border-radius: 16px; box-shadow: 0 20px 60px rgba(0,0,0,0.4); }
+.phone-modal__close { position: absolute; top: 8px; right: 8px; width: 40px; height: 40px; border: 0; background: none; color: var(--text-2); font-size: 28px; line-height: 1; cursor: pointer; }
+.phone-modal__number { font-size: clamp(22px, 7vw, 30px); font-weight: 800; white-space: nowrap; }
+.phone-modal__text { margin: 12px 0 20px; color: var(--text-2); line-height: 1.5; }
+.phone-modal__call { display: block; padding: 14px; border-radius: 10px; background: #2ecc71; color: #fff; font-weight: 700; text-decoration: none; }
 </style>
 </head>
 <body>
@@ -1707,15 +1718,21 @@ header nav a:hover,.nav-item:hover,.nav-item[aria-expanded=true],.megamenu-link:
 </button>
 
 <div class="contact-fab" aria-label="Связаться с нами">
-  <a href="tel:+79195327202" class="contact-fab__btn contact-fab__btn--phone" title="Позвонить" aria-label="Позвонить">
+  <button type="button" id="phoneFabBtn" class="contact-fab__btn contact-fab__btn--phone" title="Позвонить" aria-label="Позвонить" aria-haspopup="dialog">
     <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-  </a>
+  </button>
   <a href="https://max.ru/join/wEIUhNvuHoEQIStlKUpPBKRWbo31fg2gEaqD0ZvYCHs" target="_blank" rel="noopener" class="contact-fab__btn contact-fab__btn--max" title="MAX" aria-label="MAX">
-    <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 15h-2v-4H7v-2h2V7h2v4h2v2h-2v4z"/></svg>
+    <img src="max.png" alt="MAX">
   </a>
-  <a href="https://vk.ru/lider_nizhnevartovsk" target="_blank" rel="noopener" class="contact-fab__btn contact-fab__btn--vk" title="ВКонтакте" aria-label="ВКонтакте">
-    <svg viewBox="0 0 24 24"><path d="M13.162 18.994c.609 0 .858-.406.851-.915-.031-1.917.714-2.949 2.059-1.604 1.488 1.488 1.796 2.519 3.603 2.519h3.2c.808 0 1.126-.26 1.126-.668 0-.863-1.421-2.386-2.625-3.504-1.686-1.565-1.765-1.602-.313-3.486 1.801-2.339 4.157-5.336 2.073-5.336h-3.981c-.772 0-.828.435-1.103 1.083-.995 2.347-2.886 5.387-3.604 4.922-.751-.485-.407-2.406-.35-5.261.015-.754.011-1.271-1.141-1.539-.629-.145-1.241-.205-1.809-.205-2.273 0-3.841.953-2.95 1.119 1.571.293 1.42 3.692 1.054 5.16-.638 2.556-3.036-2.024-4.035-4.305-.241-.548-.315-.974-1.175-.974H1.474c-.663 0-1.073.374-.855.882C1.85 14.148 4.486 19.5 9.264 20.61c1.79.416 2.527-.12 2.527-.568v-2.242c0-.561.145-.766.626-1.166.415-.345 1.662 1.654 2.648 2.909.545.702 1.001.895 1.646.895z"/></svg>
-  </a>
+</div>
+
+<div class="phone-modal" id="phoneModal">
+  <div class="phone-modal__window" role="dialog" aria-modal="true" aria-labelledby="phoneModalNumber">
+    <button type="button" class="phone-modal__close" id="phoneModalClose" aria-label="Закрыть">&times;</button>
+    <div class="phone-modal__number" id="phoneModalNumber">+7 (919) 532-72-02</div>
+    <p class="phone-modal__text">Уточнить можно по этому телефону — Иван</p>
+    <a class="phone-modal__call" href="tel:+79195327202">Позвонить</a>
+  </div>
 </div>
 
 <div class="cookie-banner" id="cookieBanner">
@@ -4563,6 +4580,41 @@ document.addEventListener('DOMContentLoaded', function() {
         });
     }
 });
+</script>
+
+<script>
+/* ============ ОКНО С ТЕЛЕФОНОМ ============ */
+(function () {
+  const modal = document.getElementById('phoneModal');
+  const openBtn = document.getElementById('phoneFabBtn');
+  const closeBtn = document.getElementById('phoneModalClose');
+  let prevOverflow = '';
+
+  function openPhoneModal() {
+    prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    modal.classList.add('is-open');
+    closeBtn.focus();
+  }
+
+  function closePhoneModal() {
+    modal.classList.remove('is-open');
+    document.body.style.overflow = prevOverflow;
+    openBtn.focus();
+  }
+
+  openBtn.addEventListener('click', openPhoneModal);
+  closeBtn.addEventListener('click', closePhoneModal);
+  modal.addEventListener('click', e => { if (e.target === modal) closePhoneModal(); });
+
+  // перехватываем Escape раньше остальных обработчиков, чтобы закрылось только это окно
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && modal.classList.contains('is-open')) {
+      e.stopPropagation();
+      closePhoneModal();
+    }
+  }, true);
+})();
 </script>
 
 </body>
